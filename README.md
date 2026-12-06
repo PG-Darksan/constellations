@@ -2,7 +2,7 @@
 
 日本の空で見られる主要な星座の「いつ見れるか・どこを見ればいいか・見つけ方」をまとめた総合星座図鑑と、現在の日本の現在地から空を見上げて今見えている星・星座・惑星・月がリアルタイムにわかるインタラクティブ星空マップ Web サイトです。
 
-- **公開サイト (GitHub Pages)**: https://pg-darksan.github.io/constellations/
+- **公開サイト (GitHub Pages)**: https://constellations.hisator-notebook.com/
 - **スポンサー (PR)**: [HisatorNotebook](https://hisator-notebook.com/)
 
 ## 主な機能
