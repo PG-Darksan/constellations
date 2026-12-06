@@ -159,7 +159,7 @@
     if (visEl) visEl.textContent = `${visibleCount} / ${DATA.CONSTELLATIONS.length}`;
     if (moonEl) {
       const shortPhase = moon.phaseName.replace(/（.*?）/g, "");
-      const moonAltTxt = moon.alt >= 0 ? `高度${Math.round(moon.alt)}°` : "沈んでいます";
+      const moonAltTxt = moon.alt >= 0 ? `高度${Math.round(moon.alt)}°` : "地平線下";
       moonEl.innerHTML = `${escapeHtml(shortPhase)} <span class="mono" style="font-size:0.74rem;font-weight:500;color:var(--text-muted);display:block;">月齢 ${moon.ageDays.toFixed(1)}</span>`;
       moonEl.title = `${moon.phaseName}・月齢 ${moon.ageDays.toFixed(1)}・輝面比 ${Math.round(moon.illumination * 100)}%・${moonAltTxt}`;
     }
@@ -172,7 +172,7 @@
     const box = $("#sky-inspector");
     if (!box) return;
     if (!target) {
-      box.innerHTML = `<p class="inspector-empty">左の星空マップ上の星・惑星・月・星座名をクリックするか、下の一覧から選ぶと、いま見るべき方角と高さ（こぶしの目安）が表示されます。</p>`;
+      box.innerHTML = `<p class="inspector-empty">星空マップの星・惑星・月・星座名をクリックするか下の一覧から選ぶと、見る方角と高さ（こぶしの目安）を表示</p>`;
       return;
     }
 
@@ -266,7 +266,7 @@
       if (countEl) countEl.textContent = `${visibleStars.length}個の明るい星`;
 
       if (!visibleStars.length) {
-        listEl.innerHTML = `<li class="inspector-empty" style="padding:12px;">現在地平線上に見える明るい星がありません。</li>`;
+        listEl.innerHTML = `<li class="inspector-empty" style="padding:12px;">地平線上に明るい星が無い</li>`;
         return;
       }
 
@@ -468,7 +468,7 @@
     const gpsBtn = $("#gps-btn");
     const heroBtn = $("#hero-gps-btn");
     if (!navigator.geolocation) {
-      window.alert("お使いのブラウザは位置情報取得（GPS）に対応していません。都市プルダウンから日本の地点を選択してください。");
+      window.alert("このブラウザは位置情報（GPS）の取得に非対応。都市の一覧から日本の地点を選択");
       return;
     }
     if (gpsBtn) gpsBtn.textContent = "取得中...";
@@ -503,7 +503,7 @@
       },
       () => {
         if (gpsBtn) gpsBtn.textContent = "現在地 (GPS)";
-        window.alert("現在地の取得が許可されませんでした。右の「日本の地点」から最寄りの都市を選んでご利用ください。");
+        window.alert("現在地の取得が許可されなかった。「日本の地点」から最寄りの都市を選択");
       },
       { enableHighAccuracy: false, timeout: 8000 }
     );
@@ -720,7 +720,7 @@
     const h = ASTRO.equatorialToHorizontal(c.center.ra, c.center.dec, appState.lat, appState.lon, appState.date);
     const rts = ASTRO.getRiseTransitSet(c.center.ra, c.center.dec, appState.lat, appState.lon, appState.date);
     if (rts.status === "never") {
-      return { visible: false, text: `${appState.locationLabel}では見えません`, alt: h.alt, az: h.az };
+      return { visible: false, text: `${appState.locationLabel}では見えない`, alt: h.alt, az: h.az };
     }
     if (h.alt >= 5) {
       const dir = ASTRO.azimuthToCompass8(h.az);
@@ -761,7 +761,7 @@
     }
 
     if (!filtered.length) {
-      grid.innerHTML = `<div style="grid-column:1/-1;padding:32px;text-align:center;color:var(--text-muted);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);">条件に合う星座が見つかりませんでした。検索キーワードやフィルターを変更してみてください。</div>`;
+      grid.innerHTML = `<div style="grid-column:1/-1;padding:32px;text-align:center;color:var(--text-muted);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);">条件に合う星座が無い。キーワードかフィルターを変えて検索</div>`;
       return;
     }
 
@@ -1136,7 +1136,7 @@
             <h3 class="quiz-question" style="font-size:1.4rem;">結果：${score} / ${DATA.QUIZ_QUESTIONS.length} 問正解！</h3>
             <p style="color:var(--accent-gold);font-weight:700;margin:0 0 10px;">認定ランク：${rank}</p>
             <p style="color:var(--text-secondary);font-size:0.9rem;margin:0 0 18px;">
-              ライブ星空マップで実際に今夜の空を見上げながら、ぜひ本物の星も探してみてください！
+              星空マップを手がかりに、今夜の空で本物の星を探せる
             </p>
             <button type="button" class="btn btn-primary" id="quiz-restart-btn">もう一度挑戦する</button>
           </div>
@@ -1169,7 +1169,7 @@
         </div>
         <div class="quiz-feedback" id="quiz-feedback" hidden></div>
         <div class="quiz-footer">
-          <span style="font-size:0.8rem;color:var(--text-muted);">選択肢をクリックして回答してください</span>
+          <span style="font-size:0.8rem;color:var(--text-muted);">選択肢をクリックして回答</span>
           <button type="button" class="btn btn-primary btn-sm" id="quiz-next-btn" hidden>
             ${idx + 1 === DATA.QUIZ_QUESTIONS.length ? "結果を見る" : "次の問題へ →"}
           </button>
@@ -1284,7 +1284,7 @@
 
       const shown = hits.slice(0, 14);
       if (!shown.length) {
-        resultsEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:0.86rem;">該当する星座・星が見つかりませんでした。</div>`;
+        resultsEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:0.86rem;">該当する星座・星が無い</div>`;
         return;
       }
 

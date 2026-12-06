@@ -1284,7 +1284,7 @@
       // Bottom drag hint
       ctx.font = '500 10.5px "Zen Kaku Gothic New", sans-serif';
       ctx.fillStyle = "rgba(154, 168, 190, 0.8)";
-      ctx.fillText(`正面：${ASTRO.azimuthToCompass16(facingAz)} (${facingAz}°) — 左右ドラッグで360°見渡せます`, geom.padL + geom.plotW / 2, geom.cssH - 16);
+      ctx.fillText(`正面：${ASTRO.azimuthToCompass16(facingAz)} (${facingAz}°) — 左右ドラッグで360°見渡せる`, geom.padL + geom.plotW / 2, geom.cssH - 16);
       ctx.restore();
     }
   }
