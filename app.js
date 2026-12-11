@@ -7,10 +7,36 @@
 
   const ASTRO = window.ASTRO;
   const DATA = window.SKY_DATA;
+  const VIDEOS = window.SKY_VIDEOS || { CATEGORIES: [], VIDEOS: [], VIDEO_BY_ID: {}, VIDEO_BY_TARGET: {} };
   const SKY_MAP = window.SKY_MAP;
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+  function getVideoById(id) {
+    return (VIDEOS.VIDEO_BY_ID && VIDEOS.VIDEO_BY_ID[id]) || null;
+  }
+
+  function getVideoByTarget(targetType, targetId) {
+    return (VIDEOS.VIDEO_BY_TARGET && VIDEOS.VIDEO_BY_TARGET[`${targetType}:${targetId}`]) || null;
+  }
+
+  function formatVideoDur(sec) {
+    const s = Math.round(Number(sec) || 0);
+    const mm = Math.floor(s / 60);
+    const ss = s % 60;
+    return mm > 0 ? `${mm}:${String(ss).padStart(2, "0")}` : `0:${String(ss).padStart(2, "0")}`;
+  }
+
+  function pauseOtherVideos(exceptEl) {
+    $$("video").forEach((v) => {
+      if (v !== exceptEl && !v.paused) {
+        try {
+          v.pause();
+        } catch (_) {}
+      }
+    });
+  }
 
   // Storage & Visitor Counter Config (Abacus API)
   const VISITOR_API_BASE = "https://abacus.jasoncameron.dev";
@@ -44,7 +70,14 @@
     constFilter: "all",
     constQuery: "",
     selectedMonth: ASTRO.getJSTParts(new Date()).month,
-    activeDetailConstId: null
+    activeDetailConstId: null,
+    videoCategory: "all",
+    videoQuery: "",
+    videoVisibleCount: 16,
+    activeTheaterVideoId: (VIDEOS.VIDEOS && VIDEOS.VIDEOS[0] && VIDEOS.VIDEOS[0].id) || "overview-japan-sky",
+    theaterAutoplay: true,
+    theaterSpeed: 1.0,
+    activeModalVideoId: null
   };
 
   let skyMap = null;
@@ -184,31 +217,46 @@
     let subtitle = "";
     let extraNote = "";
     let actionBtn = "";
+    let videoObj = null;
 
     if (target.type === "star") {
       subtitle = `${target.constNameJa} · ${target.bayer || ""} · ${target.mag.toFixed(2)}等星`;
       extraNote = `距離：約${target.distLy.toLocaleString("ja-JP")}光年 ／ 見る高さの目安：${fistText}`;
+      const rawStarId = target.uid && target.uid.startsWith("star:") ? target.uid.slice(5) : target.id;
+      videoObj = getVideoByTarget("star", rawStarId) || (target.constId ? getVideoByTarget("constellation", target.constId) : null);
       if (target.constId) {
-        actionBtn = `<button type="button" class="btn btn-secondary btn-xs" id="inspector-open-const-btn" data-const-id="${escapeHtml(target.constId)}" style="margin-top:8px;">${escapeHtml(target.constNameJa.replace(/（.*?）/g, ""))}の詳しい見つけ方を見る</button>`;
+        actionBtn = `<button type="button" class="btn btn-secondary btn-xs" id="inspector-open-const-btn" data-const-id="${escapeHtml(target.constId)}">${escapeHtml(target.constNameJa.replace(/（.*?）/g, ""))}の詳しい見つけ方</button>`;
       }
     } else if (target.type === "constellation") {
       const c = target.data;
       subtitle = `${c.nameEn} · ${c.seasonLabel} · 見頃：${c.bestMonthsText}`;
       extraNote = `${c.highlight}（${fistText}）`;
-      actionBtn = `<button type="button" class="btn btn-primary btn-xs" id="inspector-open-const-btn" data-const-id="${escapeHtml(c.id)}" style="margin-top:8px;">この星座の詳しい星図・見つけ方を開く</button>`;
+      videoObj = getVideoByTarget("constellation", c.id);
+      actionBtn = `<button type="button" class="btn btn-primary btn-xs" id="inspector-open-const-btn" data-const-id="${escapeHtml(c.id)}">詳しい星図・見つけ方を開く</button>`;
     } else if (target.type === "planet") {
       subtitle = `太陽系の惑星 (${target.nameEn}) · 約${target.mag}等 · 地球から${target.distAU} AU`;
       extraNote = `${target.tip}（${fistText}）`;
+      videoObj = getVideoByTarget("solar", target.id);
     } else if (target.type === "moon") {
       subtitle = `月齢 ${target.ageDays.toFixed(1)} · 輝面比 ${Math.round(target.illumination * 100)}%`;
       extraNote = `現在の高さの目安：${fistText}`;
+      videoObj = getVideoByTarget("solar", "moon");
     } else if (target.type === "dso") {
       subtitle = `${target.dsoType} · ${target.mag}等`;
       extraNote = `${target.desc}（${fistText}）`;
+      const rawDsoId = target.uid && target.uid.startsWith("dso:") ? target.uid.slice(4) : target.id;
+      videoObj = getVideoByTarget("dso", rawDsoId) || (target.constId ? getVideoByTarget("constellation", target.constId) : null);
       if (target.constId) {
-        actionBtn = `<button type="button" class="btn btn-secondary btn-xs" id="inspector-open-const-btn" data-const-id="${escapeHtml(target.constId)}" style="margin-top:8px;">所属星座の解説を見る</button>`;
+        actionBtn = `<button type="button" class="btn btn-secondary btn-xs" id="inspector-open-const-btn" data-const-id="${escapeHtml(target.constId)}">所属星座の解説を見る</button>`;
       }
     }
+
+    const videoBtn = videoObj
+      ? `<button type="button" class="btn btn-secondary btn-xs" data-play-video="${escapeHtml(videoObj.id)}">▶ 解説動画を見る</button>`
+      : "";
+    const actionsRow = actionBtn || videoBtn
+      ? `<div class="inspector-actions-row">${actionBtn}${videoBtn}</div>`
+      : "";
 
     box.innerHTML = `
       <div class="inspector-head">
@@ -235,7 +283,7 @@
         </div>
       </div>
       <div style="font-size:0.81rem;color:var(--text-secondary);">${escapeHtml(extraNote)}</div>
-      ${actionBtn}
+      ${actionsRow}
     `;
 
     const openBtn = $("#inspector-open-const-btn", box);
@@ -275,12 +323,14 @@
         .map((st) => {
           const dir = ASTRO.azimuthToCompass16(st.az);
           const shortConst = st.constNameJa.replace(/（.*?）/g, "");
+          const hasVid = Boolean(getVideoByTarget("star", st.id));
           return `
             <li class="live-item" data-pick-type="star" data-pick-id="${escapeHtml(st.id)}">
               <div class="live-item-main">
                 <div class="live-item-title">
                   <span class="star-dot" style="background:${escapeHtml(st.color)};"></span>
                   <span>${escapeHtml(st.nameJa)}</span>
+                  ${hasVid ? `<span class="live-video-badge">▶ 動画</span>` : ""}
                 </div>
                 <div class="live-item-sub">${escapeHtml(shortConst)} · ${st.mag.toFixed(2)}等 · ${st.distLy}光年</div>
               </div>
@@ -333,10 +383,14 @@
       listEl.innerHTML = visibleConsts
         .map(({ c, alt, az }) => {
           const dir = ASTRO.azimuthToCompass16(az);
+          const hasVid = Boolean(getVideoByTarget("constellation", c.id));
           return `
             <li class="live-item" data-pick-const="${escapeHtml(c.id)}">
               <div class="live-item-main">
-                <div class="live-item-title">${escapeHtml(c.nameJa)}</div>
+                <div class="live-item-title">
+                  <span>${escapeHtml(c.nameJa)}</span>
+                  ${hasVid ? `<span class="live-video-badge">▶ 動画</span>` : ""}
+                </div>
                 <div class="live-item-sub">${escapeHtml(c.seasonLabel)} · ${escapeHtml(c.bestMonthsText)}</div>
               </div>
               <div class="live-item-pos">
@@ -389,12 +443,14 @@
               ? `${obj.phaseName}・月齢 ${obj.ageDays.toFixed(1)}（出 ${rts.riseStr} / 入 ${rts.setStr}）`
               : `${obj.mag}等・地球から${obj.distAU}AU（出 ${rts.riseStr} / 南中 ${rts.transitStr}）`;
           const dotColor = obj.type === "moon" ? "#f7ecc4" : obj.color;
+          const hasVid = Boolean(getVideoByTarget("solar", obj.id));
           return `
             <li class="live-item" data-pick-solar="${escapeHtml(obj.id)}">
               <div class="live-item-main">
                 <div class="live-item-title">
                   <span class="star-dot" style="background:${dotColor};"></span>
                   <span>${escapeHtml(obj.nameJa)}</span>
+                  ${hasVid ? `<span class="live-video-badge">▶ 動画</span>` : ""}
                 </div>
                 <div class="live-item-sub">${escapeHtml(sub)}</div>
               </div>
@@ -775,6 +831,7 @@
           .map((s) => s[5].replace(/（.*?）/g, ""))
           .join("・");
         const diffStars = "★".repeat(4 - c.difficulty);
+        const vid = getVideoByTarget("constellation", c.id);
 
         return `
           <article class="const-card" data-const-card="${escapeHtml(c.id)}">
@@ -784,6 +841,11 @@
                 ${escapeHtml(status.text)}
               </span>
               <span class="const-season-tag">${escapeHtml(c.seasonLabel)}${c.zodiac ? " · 黄道" : ""}</span>
+              ${
+                vid
+                  ? `<button type="button" class="const-video-pill" data-play-video="${escapeHtml(vid.id)}" title="解説動画を再生">▶ 動画 ${formatVideoDur(vid.durationSec)}</button>`
+                  : ""
+              }
             </div>
             <div class="const-body">
               <div class="const-head">
@@ -810,8 +872,13 @@
                   見つけ方・星図
                 </button>
                 <button type="button" class="btn btn-ghost btn-sm" data-jump-sky="${escapeHtml(c.id)}">
-                  空マップで見る
+                  空マップ
                 </button>
+                ${
+                  vid
+                    ? `<button type="button" class="btn btn-ghost btn-sm" data-play-video="${escapeHtml(vid.id)}" style="flex:0 0 auto;">▶ 動画</button>`
+                    : ""
+                }
               </div>
             </div>
           </article>
@@ -828,7 +895,8 @@
     }
 
     $$("[data-open-detail]", grid).forEach((el) => {
-      el.addEventListener("click", () => {
+      el.addEventListener("click", (e) => {
+        if (e.target.closest("[data-play-video]")) return;
         openConstellationDetail(el.getAttribute("data-open-detail"));
       });
     });
@@ -854,6 +922,17 @@
     }
   }
 
+  function closeConstellationDetail() {
+    const backdrop = $("#detail-modal-backdrop");
+    const vidEl = $("#detail-const-video");
+    if (vidEl && !vidEl.paused) {
+      try {
+        vidEl.pause();
+      } catch (_) {}
+    }
+    if (backdrop) backdrop.hidden = true;
+  }
+
   function openConstellationDetail(constId) {
     const c = DATA.CONSTELLATIONS.find((x) => x.id === constId);
     if (!c) return;
@@ -868,6 +947,7 @@
     const rts = ASTRO.getRiseTransitSet(c.center.ra, c.center.dec, appState.lat, appState.lon, appState.date);
     const dir16 = ASTRO.azimuthToCompass16(h.az);
     const fistTxt = ASTRO.altitudeToFistText(h.alt);
+    const constVid = getVideoByTarget("constellation", c.id);
 
     if (titleEl) titleEl.textContent = c.nameJa;
     if (subEl) subEl.textContent = `${c.nameEn} (${c.abbr}) · ${c.seasonLabel}${c.zodiac ? " · 黄道12星座" : ""}`;
@@ -875,18 +955,42 @@
     const starRows = [...c.stars]
       .filter((s) => !s[5].includes("共有"))
       .sort((a, b) => a[3] - b[3])
-      .map(
-        (s) => `
+      .map((s) => {
+        const starVid = getVideoByTarget("star", s[0]);
+        const starVidBtn = starVid
+          ? ` <button type="button" class="btn btn-ghost btn-xs" data-play-video="${escapeHtml(starVid.id)}" style="margin-left:6px;padding:1px 7px;height:22px;font-size:0.7rem;">▶ 動画</button>`
+          : "";
+        return `
           <tr>
-            <td><span class="star-dot" style="background:${DATA.specColor(s[4])};margin-right:6px;vertical-align:middle;"></span><strong>${escapeHtml(s[5])}</strong></td>
+            <td><span class="star-dot" style="background:${DATA.specColor(s[4])};margin-right:6px;vertical-align:middle;"></span><strong>${escapeHtml(s[5])}</strong>${starVidBtn}</td>
             <td class="mono">${escapeHtml(s[6])}</td>
             <td class="mono">${s[3].toFixed(2)}等</td>
             <td class="mono">${s[4]}型</td>
             <td class="mono">約${s[7].toLocaleString("ja-JP")}光年</td>
           </tr>
-        `
-      )
+        `;
+      })
       .join("");
+
+    const videoBlockHtml = constVid
+      ? `
+        <div class="detail-video-block">
+          <div class="detail-video-head">
+            <span style="font-size:0.86rem;font-weight:700;color:var(--accent-gold);">▶ ${escapeHtml(c.nameJa)} 解説動画（${constVid.durationSec}秒 · BGM付き）</span>
+            <span class="mono" style="font-size:0.74rem;color:var(--text-muted);">末尾にHisatorNotebook案内収録</span>
+          </div>
+          <div class="detail-video-wrap">
+            <video id="detail-const-video" class="theater-video" controls playsinline preload="none" poster="${escapeHtml(constVid.poster)}"></video>
+            <button type="button" class="video-poster-play-btn" id="detail-video-play-btn" aria-label="${escapeHtml(c.nameJa)}の解説動画を再生">
+              <span class="video-play-circle" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"></polygon></svg>
+              </span>
+              <span class="video-play-caption">クリックで星図アニメーション動画を再生</span>
+            </button>
+          </div>
+        </div>
+      `
+      : "";
 
     if (bodyEl) {
       bodyEl.innerHTML = `
@@ -921,6 +1025,8 @@
             </p>
           </div>
         </div>
+
+        ${videoBlockHtml}
 
         <div class="detail-section">
           <h4>どこを見ればいい？（方角・高さの目安）</h4>
@@ -961,6 +1067,25 @@
           <p style="margin:0;color:var(--text-muted);font-size:0.85rem;"><strong>双眼鏡・望遠鏡の見どころ：</strong>${escapeHtml(c.dsoText)}</p>
         </div>
       `;
+
+      if (constVid) {
+        const dv = $("#detail-const-video", bodyEl);
+        const dPlay = $("#detail-video-play-btn", bodyEl);
+        if (dv && dPlay) {
+          dPlay.addEventListener("click", () => {
+            if (!dv.getAttribute("src")) {
+              dv.src = constVid.src;
+            }
+            dPlay.hidden = true;
+            pauseOtherVideos(dv);
+            dv.play().catch(() => {});
+          });
+          dv.addEventListener("play", () => {
+            dPlay.hidden = true;
+            pauseOtherVideos(dv);
+          });
+        }
+      }
     }
 
     backdrop.hidden = false;
@@ -988,14 +1113,12 @@
     });
 
     const backdrop = $("#detail-modal-backdrop");
-    $("#close-detail-btn")?.addEventListener("click", () => {
-      backdrop.hidden = true;
-    });
+    $("#close-detail-btn")?.addEventListener("click", closeConstellationDetail);
     backdrop?.addEventListener("click", (e) => {
-      if (e.target === backdrop) backdrop.hidden = true;
+      if (e.target === backdrop) closeConstellationDetail();
     });
     $("#detail-jump-sky-btn")?.addEventListener("click", () => {
-      backdrop.hidden = true;
+      closeConstellationDetail();
       if (appState.activeDetailConstId) {
         jumpToSkyMapForConstellation(appState.activeDetailConstId);
       }
@@ -1011,8 +1134,9 @@
     const astGrid = $("#asterism-grid");
     if (astGrid) {
       const seasonPrimeMonth = { winter: 2, spring: 5, summer: 8, autumn: 10, circumpolar: 5 };
-      astGrid.innerHTML = DATA.ASTERISMS.map(
-        (a) => `
+      astGrid.innerHTML = DATA.ASTERISMS.map((a) => {
+        const astVid = getVideoByTarget("asterism", a.id);
+        return `
           <article class="asterism-card">
             <div class="asterism-meta">
               <span>${escapeHtml(a.seasonLabel)}</span>
@@ -1021,14 +1145,19 @@
             <h3 class="asterism-title">${escapeHtml(a.nameJa)}</h3>
             <p class="asterism-summary">${escapeHtml(a.summary)}</p>
             <p class="asterism-howto"><strong>見つけ方：</strong>${escapeHtml(a.howTo)}</p>
-            <div style="margin-top:auto;padding-top:6px;">
+            <div class="asterism-actions">
               <button type="button" class="btn btn-secondary btn-xs" data-ast-show="${escapeHtml(a.id)}" data-ast-month="${seasonPrimeMonth[a.season] || 2}">
-                この目印を星空マップで見る ↗
+                星空マップで見る ↗
               </button>
+              ${
+                astVid
+                  ? `<button type="button" class="btn btn-primary btn-xs" data-play-video="${escapeHtml(astVid.id)}">▶ 解説動画 (${formatVideoDur(astVid.durationSec)})</button>`
+                  : ""
+              }
             </div>
           </article>
-        `
-      ).join("");
+        `;
+      }).join("");
 
       $$("[data-ast-show]", astGrid).forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -1057,6 +1186,7 @@
         b.classList.toggle("is-active", Number(b.getAttribute("data-month")) === monthNum)
       );
       const m = DATA.MONTHLY_CALENDAR.find((x) => x.month === monthNum) || DATA.MONTHLY_CALENDAR[0];
+      const monthVid = getVideoByTarget("month", String(m.month));
       const chips = m.primeConstellations
         .map((cid) => {
           const c = DATA.CONSTELLATIONS.find((x) => x.id === cid);
@@ -1065,6 +1195,22 @@
             : "";
         })
         .join("");
+
+      const monthVidHtml = monthVid
+        ? `
+          <button type="button" class="month-video-card" data-play-video="${escapeHtml(monthVid.id)}">
+            <div class="month-video-thumb-wrap">
+              <img src="${escapeHtml(monthVid.poster)}" alt="${escapeHtml(monthVid.title)}" loading="lazy" decoding="async" />
+              <span class="video-card-dur">${formatVideoDur(monthVid.durationSec)}</span>
+            </div>
+            <div class="month-video-info">
+              <div class="month-video-kicker">▶ MONTHLY TIMELAPSE VIDEO</div>
+              <div class="month-video-title">${escapeHtml(monthVid.title)}</div>
+              <div class="month-video-sub">東京 19:00→23:00 JST 日周運動＆見頃ハイライト動画</div>
+            </div>
+          </button>
+        `
+        : "";
 
       if (panel) {
         panel.innerHTML = `
@@ -1075,14 +1221,20 @@
               <li><strong>主な目印（アステリズム）：</strong>${escapeHtml(m.asterisms)}</li>
               <li><strong>この月の注目天文トピック：</strong>${escapeHtml(m.event)}</li>
             </ul>
+            ${monthVidHtml}
           </div>
           <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;">
             <div style="font-size:0.8rem;font-weight:700;color:var(--accent-gold);margin-bottom:6px;">${m.month}月の見頃星座（クリックで詳細）</div>
             <div class="month-const-chips">${chips}</div>
-            <div style="margin-top:16px;">
+            <div style="margin-top:16px;display:flex;flex-direction:column;gap:8px;">
               <button type="button" class="btn btn-primary btn-sm" id="cal-simulate-month-btn" style="width:100%;">
                 ${m.month}月15日 21時の星空をマップで再現
               </button>
+              ${
+                monthVid
+                  ? `<button type="button" class="btn btn-secondary btn-sm" data-play-video="${escapeHtml(monthVid.id)}" style="width:100%;">▶ ${m.month}月の星空タイムラプス動画を見る</button>`
+                  : ""
+              }
             </div>
           </div>
         `;
@@ -1194,7 +1346,11 @@
           const fb = $("#quiz-feedback", container);
           if (fb) {
             fb.hidden = false;
-            fb.innerHTML = `<strong>${isCorrect ? "正解！" : "おしい！"}</strong> ${escapeHtml(q.explain)}`;
+            const qVid = getVideoByTarget("quiz", String(idx));
+            const qVidBtn = qVid
+              ? `<div class="quiz-video-row"><button type="button" class="btn btn-secondary btn-xs" data-play-video="${escapeHtml(qVid.id)}">▶ 第${idx + 1}問の図解解説動画を見る（${formatVideoDur(qVid.durationSec)}）</button></div>`
+              : "";
+            fb.innerHTML = `<strong>${isCorrect ? "正解！" : "おしい！"}</strong> ${escapeHtml(q.explain)}${qVidBtn}`;
           }
           const nextBtn = $("#quiz-next-btn", container);
           if (nextBtn) nextBtn.hidden = false;
@@ -1208,6 +1364,436 @@
     }
 
     renderQuestion();
+  }
+
+  /* ------------------------------------------------------------------------
+     Observatory Video Theater (All 114 HD Videos) & Global Video Modal
+     ------------------------------------------------------------------------ */
+  function getVideoJumpSpec(v) {
+    if (!v) return null;
+    if (v.targetType === "constellation") {
+      return {
+        label: "この星座の図鑑・星図を開く",
+        run: () => openConstellationDetail(v.targetId)
+      };
+    }
+    if (v.targetType === "star") {
+      const st = DATA.STAR_BY_ID[v.targetId];
+      if (st && st.constId) {
+        return {
+          label: "この星をライブマップで見る",
+          run: () => jumpToSkyMapForConstellation(st.constId)
+        };
+      }
+    }
+    if (v.targetType === "month") {
+      const mnum = Number(v.targetId);
+      return {
+        label: `${mnum}月の星空をマップで再現`,
+        run: () => {
+          const p = ASTRO.getJSTParts(appState.date);
+          appState.isRealtime = false;
+          appState.date = ASTRO.dateFromJST(p.year, mnum, 15, 21, 0);
+          refreshAllSkyViews();
+          $("#live-sky")?.scrollIntoView({ behavior: "smooth" });
+        }
+      };
+    }
+    if (v.targetType === "asterism") {
+      const seasonMonth = { winter: 2, spring: 5, summer: 8, autumn: 10, circumpolar: 5 };
+      const ast = DATA.ASTERISMS.find((a) => a.id === v.targetId);
+      if (ast) {
+        return {
+          label: "この目印を星空マップで見る",
+          run: () => {
+            const p = ASTRO.getJSTParts(appState.date);
+            appState.isRealtime = false;
+            appState.date = ASTRO.dateFromJST(p.year, seasonMonth[ast.season] || 2, 15, 21, 0);
+            const astCb = $("#toggle-asterisms");
+            if (astCb && !astCb.checked) {
+              astCb.checked = true;
+              skyMap.setState({ showAsterisms: true });
+            }
+            refreshAllSkyViews();
+            $("#live-sky")?.scrollIntoView({ behavior: "smooth" });
+          }
+        };
+      }
+    }
+    if (v.targetType === "dso") {
+      const dso = DATA.DEEP_SKY_OBJECTS.find((d) => d.id === v.targetId);
+      if (dso && dso.constId) {
+        return {
+          label: "所属星座をマップで見る",
+          run: () => {
+            const dsoCb = $("#toggle-dso");
+            if (dsoCb && !dsoCb.checked) {
+              dsoCb.checked = true;
+              skyMap.setState({ showDSO: true });
+            }
+            jumpToSkyMapForConstellation(dso.constId);
+          }
+        };
+      }
+    }
+    if (v.targetType === "solar") {
+      return {
+        label: "ライブマップの「惑星・月」を見る",
+        run: () => {
+          appState.liveTab = "planets";
+          $$("[data-live-tab]").forEach((b) =>
+            b.classList.toggle("is-active", b.getAttribute("data-live-tab") === "planets")
+          );
+          renderLiveSidebarList();
+          $("#live-sky")?.scrollIntoView({ behavior: "smooth" });
+        }
+      };
+    }
+    return null;
+  }
+
+  function closeVideoModal() {
+    const backdrop = $("#video-modal-backdrop");
+    const player = $("#video-modal-player");
+    if (player) {
+      try {
+        player.pause();
+      } catch (_) {}
+      player.removeAttribute("src");
+      player.load();
+    }
+    appState.activeModalVideoId = null;
+    if (backdrop) backdrop.hidden = true;
+  }
+
+  function openVideoModal(videoId) {
+    const v = getVideoById(videoId);
+    if (!v) return;
+    const backdrop = $("#video-modal-backdrop");
+    const player = $("#video-modal-player");
+    const catEl = $("#video-modal-cat");
+    const durEl = $("#video-modal-dur");
+    const titleEl = $("#video-modal-title");
+    const subEl = $("#video-modal-sub");
+    const jumpBtn = $("#video-modal-jump-btn");
+    if (!backdrop || !player) return;
+
+    appState.activeModalVideoId = v.id;
+    pauseOtherVideos(player);
+
+    if (catEl) catEl.textContent = v.categoryLabel;
+    if (durEl) durEl.textContent = `${v.durationSec}秒`;
+    if (titleEl) titleEl.textContent = v.title;
+    if (subEl) subEl.textContent = v.subtitle;
+
+    const jumpSpec = getVideoJumpSpec(v);
+    if (jumpBtn) {
+      if (jumpSpec) {
+        jumpBtn.hidden = false;
+        jumpBtn.textContent = jumpSpec.label;
+        jumpBtn.onclick = () => {
+          closeVideoModal();
+          closeConstellationDetail();
+          jumpSpec.run();
+        };
+      } else {
+        jumpBtn.hidden = true;
+        jumpBtn.onclick = null;
+      }
+    }
+
+    player.poster = v.poster;
+    player.src = v.src;
+    player.playbackRate = appState.theaterSpeed;
+    backdrop.hidden = false;
+    player.play().catch(() => {});
+  }
+
+  function initVideoTheater() {
+    if (!VIDEOS.VIDEOS || !VIDEOS.VIDEOS.length) return;
+
+    const theaterVideo = $("#theater-video");
+    const playOverlay = $("#theater-play-overlay");
+    const catEl = $("#theater-current-cat");
+    const durEl = $("#theater-current-dur");
+    const idxEl = $("#theater-current-index");
+    const titleEl = $("#theater-current-title");
+    const subEl = $("#theater-current-sub");
+    const jumpBtn = $("#theater-jump-btn");
+    const prevBtn = $("#theater-prev-btn");
+    const nextBtn = $("#theater-next-btn");
+    const autoBtn = $("#theater-autoplay-btn");
+    const speedBtn = $("#theater-speed-btn");
+    const searchInput = $("#theater-search-input");
+    const playlistEl = $("#theater-playlist-list");
+    const playlistCountEl = $("#theater-playlist-count");
+    const catTabsEl = $("#video-category-tabs");
+    const gridEl = $("#video-catalog-grid");
+    const countReadout = $("#video-count-readout");
+    const moreWrap = $("#video-catalog-more");
+    const loadMoreBtn = $("#video-load-more-btn");
+    const showAllBtn = $("#video-show-all-btn");
+
+    const SPEEDS = [1.0, 1.25, 1.5, 0.75];
+
+    function getFilteredVideos() {
+      const cat = appState.videoCategory;
+      const q = appState.videoQuery.trim().toLowerCase();
+      return VIDEOS.VIDEOS.filter((v) => {
+        if (cat !== "all" && v.category !== cat) return false;
+        if (q) {
+          const hay = `${v.title} ${v.subtitle} ${v.categoryLabel} ${(v.tags || []).join(" ")}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function selectTheaterVideo(videoId, shouldPlay) {
+      const v = getVideoById(videoId) || VIDEOS.VIDEOS[0];
+      if (!v) return;
+      appState.activeTheaterVideoId = v.id;
+
+      const list = getFilteredVideos();
+      const posInList = list.findIndex((x) => x.id === v.id);
+      const totalPos = VIDEOS.VIDEOS.findIndex((x) => x.id === v.id);
+
+      if (catEl) catEl.textContent = v.categoryLabel;
+      if (durEl) durEl.textContent = `${v.durationSec}秒`;
+      if (idxEl) {
+        idxEl.textContent =
+          posInList >= 0 ? `${posInList + 1} / ${list.length}` : `${totalPos + 1} / ${VIDEOS.VIDEOS.length}`;
+      }
+      if (titleEl) titleEl.textContent = v.title;
+      if (subEl) subEl.textContent = v.subtitle;
+
+      const jumpSpec = getVideoJumpSpec(v);
+      if (jumpBtn) {
+        if (jumpSpec) {
+          jumpBtn.hidden = false;
+          jumpBtn.textContent = jumpSpec.label;
+          jumpBtn.onclick = () => jumpSpec.run();
+        } else {
+          jumpBtn.hidden = true;
+          jumpBtn.onclick = null;
+        }
+      }
+
+      if (theaterVideo) {
+        theaterVideo.poster = v.poster;
+        if (shouldPlay) {
+          theaterVideo.src = v.src;
+          theaterVideo.playbackRate = appState.theaterSpeed;
+          if (playOverlay) playOverlay.hidden = true;
+          pauseOtherVideos(theaterVideo);
+          theaterVideo.play().catch(() => {});
+        } else {
+          theaterVideo.pause();
+          theaterVideo.removeAttribute("src");
+          theaterVideo.load();
+          if (playOverlay) playOverlay.hidden = false;
+        }
+      }
+
+      $$(".playlist-item", playlistEl).forEach((el) =>
+        el.classList.toggle("is-active", el.getAttribute("data-theater-vid") === v.id)
+      );
+      $$(".video-card", gridEl).forEach((el) =>
+        el.classList.toggle("is-playing", el.getAttribute("data-card-vid") === v.id)
+      );
+    }
+
+    function stepTheater(delta) {
+      const list = getFilteredVideos();
+      const srcList = list.length ? list : VIDEOS.VIDEOS;
+      const curIdx = srcList.findIndex((x) => x.id === appState.activeTheaterVideoId);
+      const nextIdx = curIdx >= 0 ? (curIdx + delta + srcList.length) % srcList.length : 0;
+      selectTheaterVideo(srcList[nextIdx].id, true);
+    }
+
+    function renderPlaylistAndGrid() {
+      const filtered = getFilteredVideos();
+      if (countReadout) countReadout.textContent = `${filtered.length} / ${VIDEOS.VIDEOS.length} 本を表示中`;
+      if (playlistCountEl) playlistCountEl.textContent = `${filtered.length}本`;
+
+      if (playlistEl) {
+        if (!filtered.length) {
+          playlistEl.innerHTML = `<li style="padding:18px;text-align:center;font-size:0.82rem;color:var(--text-muted);">条件に合う動画が無い</li>`;
+        } else {
+          playlistEl.innerHTML = filtered
+            .map(
+              (v) => `
+                <li>
+                  <button type="button" class="playlist-item ${v.id === appState.activeTheaterVideoId ? "is-active" : ""}" data-theater-vid="${escapeHtml(v.id)}">
+                    <span class="playlist-thumb-wrap">
+                      <img class="playlist-thumb" src="${escapeHtml(v.poster)}" alt="" loading="lazy" decoding="async" />
+                      <span class="playlist-dur">${formatVideoDur(v.durationSec)}</span>
+                    </span>
+                    <span class="playlist-info">
+                      <span class="playlist-item-title">${escapeHtml(v.title)}</span>
+                      <span class="playlist-item-cat">${escapeHtml(v.categoryLabel)}</span>
+                    </span>
+                  </button>
+                </li>
+              `
+            )
+            .join("");
+
+          $$("[data-theater-vid]", playlistEl).forEach((btn) => {
+            btn.addEventListener("click", () => {
+              selectTheaterVideo(btn.getAttribute("data-theater-vid"), true);
+            });
+          });
+        }
+      }
+
+      if (gridEl) {
+        if (!filtered.length) {
+          gridEl.innerHTML = `<div style="grid-column:1/-1;padding:28px;text-align:center;color:var(--text-muted);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);">条件に合う解説動画が無い。カテゴリか検索語を変えて絞り込み</div>`;
+          if (moreWrap) moreWrap.hidden = true;
+          return;
+        }
+        const shown = filtered.slice(0, appState.videoVisibleCount);
+        gridEl.innerHTML = shown
+          .map(
+            (v) => `
+              <button type="button" class="video-card ${v.id === appState.activeTheaterVideoId ? "is-playing" : ""}" data-card-vid="${escapeHtml(v.id)}">
+                <div class="video-card-thumb-wrap">
+                  <img class="video-card-thumb" src="${escapeHtml(v.poster)}" alt="${escapeHtml(v.title)}" loading="lazy" decoding="async" />
+                  <span class="video-card-cat-tag">${escapeHtml(v.categoryLabel)}</span>
+                  <span class="video-card-play-badge" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"></polygon></svg>
+                  </span>
+                  <span class="video-card-dur">${formatVideoDur(v.durationSec)}</span>
+                </div>
+                <div class="video-card-body">
+                  <h3 class="video-card-title">${escapeHtml(v.title)}</h3>
+                  <p class="video-card-sub">${escapeHtml(v.subtitle)}</p>
+                </div>
+              </button>
+            `
+          )
+          .join("");
+
+        $$("[data-card-vid]", gridEl).forEach((card) => {
+          card.addEventListener("click", () => {
+            const vid = card.getAttribute("data-card-vid");
+            selectTheaterVideo(vid, true);
+            $("#video-theater")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+        });
+
+        const remaining = filtered.length - shown.length;
+        if (moreWrap) {
+          moreWrap.hidden = remaining <= 0;
+          if (loadMoreBtn && remaining > 0) {
+            loadMoreBtn.textContent = `さらに表示（残り${remaining}本）`;
+          }
+          if (showAllBtn && remaining > 0) {
+            showAllBtn.textContent = `全${filtered.length}本をすべて表示`;
+          }
+        }
+      }
+    }
+
+    // Category tabs
+    if (catTabsEl) {
+      catTabsEl.innerHTML = VIDEOS.CATEGORIES.map(
+        (c) =>
+          `<button type="button" class="filter-tab ${c.id === appState.videoCategory ? "is-active" : ""}" data-vcat="${escapeHtml(c.id)}">${escapeHtml(c.label)} (${c.count})</button>`
+      ).join("");
+
+      $$("[data-vcat]", catTabsEl).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          appState.videoCategory = btn.getAttribute("data-vcat");
+          appState.videoVisibleCount = 16;
+          $$("[data-vcat]", catTabsEl).forEach((b) => b.classList.toggle("is-active", b === btn));
+          renderPlaylistAndGrid();
+        });
+      });
+    }
+
+    playOverlay?.addEventListener("click", () => {
+      selectTheaterVideo(appState.activeTheaterVideoId, true);
+    });
+
+    theaterVideo?.addEventListener("play", () => {
+      if (playOverlay) playOverlay.hidden = true;
+      pauseOtherVideos(theaterVideo);
+    });
+
+    theaterVideo?.addEventListener("ended", () => {
+      if (appState.theaterAutoplay) {
+        stepTheater(1);
+      }
+    });
+
+    prevBtn?.addEventListener("click", () => stepTheater(-1));
+    nextBtn?.addEventListener("click", () => stepTheater(1));
+
+    autoBtn?.addEventListener("click", () => {
+      appState.theaterAutoplay = !appState.theaterAutoplay;
+      autoBtn.textContent = `連続再生: ${appState.theaterAutoplay ? "ON" : "OFF"}`;
+      autoBtn.setAttribute("aria-pressed", String(appState.theaterAutoplay));
+    });
+
+    speedBtn?.addEventListener("click", () => {
+      const i = SPEEDS.indexOf(appState.theaterSpeed);
+      appState.theaterSpeed = SPEEDS[(i + 1) % SPEEDS.length];
+      speedBtn.textContent = `${appState.theaterSpeed}x`;
+      if (theaterVideo) theaterVideo.playbackRate = appState.theaterSpeed;
+      const modalPlayer = $("#video-modal-player");
+      if (modalPlayer) modalPlayer.playbackRate = appState.theaterSpeed;
+    });
+
+    searchInput?.addEventListener("input", (e) => {
+      appState.videoQuery = e.target.value;
+      appState.videoVisibleCount = 16;
+      renderPlaylistAndGrid();
+    });
+
+    loadMoreBtn?.addEventListener("click", () => {
+      appState.videoVisibleCount += 24;
+      renderPlaylistAndGrid();
+    });
+
+    showAllBtn?.addEventListener("click", () => {
+      appState.videoVisibleCount = VIDEOS.VIDEOS.length;
+      renderPlaylistAndGrid();
+    });
+
+    // Global Video Modal controls
+    const modalBackdrop = $("#video-modal-backdrop");
+    $("#close-video-modal-btn")?.addEventListener("click", closeVideoModal);
+    modalBackdrop?.addEventListener("click", (e) => {
+      if (e.target === modalBackdrop) closeVideoModal();
+    });
+
+    function stepModalVideo(delta) {
+      if (!appState.activeModalVideoId) return;
+      const cur = getVideoById(appState.activeModalVideoId);
+      const sameCat = cur ? VIDEOS.VIDEOS.filter((x) => x.category === cur.category) : VIDEOS.VIDEOS;
+      const pool = sameCat.length > 1 ? sameCat : VIDEOS.VIDEOS;
+      const idx = pool.findIndex((x) => x.id === appState.activeModalVideoId);
+      const next = pool[(idx + delta + pool.length) % pool.length];
+      if (next) openVideoModal(next.id);
+    }
+
+    $("#video-modal-prev-btn")?.addEventListener("click", () => stepModalVideo(-1));
+    $("#video-modal-next-btn")?.addEventListener("click", () => stepModalVideo(1));
+
+    // Delegated click listener for any [data-play-video] trigger across the entire site
+    document.addEventListener("click", (e) => {
+      const trigger = e.target.closest("[data-play-video]");
+      if (!trigger) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const vid = trigger.getAttribute("data-play-video");
+      if (vid) openVideoModal(vid);
+    });
+
+    selectTheaterVideo(appState.activeTheaterVideoId, false);
+    renderPlaylistAndGrid();
   }
 
   /* ------------------------------------------------------------------------
@@ -1280,11 +1866,25 @@
             });
           }
         }
+        for (const v of VIDEOS.VIDEOS || []) {
+          const hay = `${v.title} ${v.subtitle} ${v.categoryLabel} ${(v.tags || []).join(" ")}`.toLowerCase();
+          if (hay.includes(q)) {
+            hits.push({
+              type: "▶ 動画",
+              title: v.title,
+              sub: `${v.categoryLabel} · ${v.durationSec}秒`,
+              action: () => {
+                closeModal();
+                openVideoModal(v.id);
+              }
+            });
+          }
+        }
       }
 
-      const shown = hits.slice(0, 14);
+      const shown = hits.slice(0, 16);
       if (!shown.length) {
-        resultsEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:0.86rem;">該当する星座・星が無い</div>`;
+        resultsEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:0.86rem;">該当する星座・星・動画が無い</div>`;
         return;
       }
 
@@ -1320,12 +1920,14 @@
     document.addEventListener("keydown", (e) => {
       const inField = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement && document.activeElement.tagName) || "");
       const detailBackdrop = $("#detail-modal-backdrop");
+      const videoBackdrop = $("#video-modal-backdrop");
       if (((e.key === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !inField)) && backdrop.hidden) {
         e.preventDefault();
         openModal();
       } else if (e.key === "Escape") {
+        if (videoBackdrop && !videoBackdrop.hidden) closeVideoModal();
         if (!backdrop.hidden) closeModal();
-        if (detailBackdrop && !detailBackdrop.hidden) detailBackdrop.hidden = true;
+        if (detailBackdrop && !detailBackdrop.hidden) closeConstellationDetail();
       }
     });
   }
@@ -1453,6 +2055,7 @@
   function boot() {
     initTheme();
     initLiveSkySection();
+    initVideoTheater();
     initConstellationSection();
     initSeasonsSection();
     initQuiz();
