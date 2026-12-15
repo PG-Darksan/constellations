@@ -1925,8 +1925,9 @@
         e.preventDefault();
         openModal();
       } else if (e.key === "Escape") {
-        if (videoBackdrop && !videoBackdrop.hidden) closeVideoModal();
-        if (!backdrop.hidden) closeModal();
+        // 重なっているモーダルは最前面の1枚だけを閉じる
+        if (!backdrop.hidden) { closeModal(); return; }
+        if (videoBackdrop && !videoBackdrop.hidden) { closeVideoModal(); return; }
         if (detailBackdrop && !detailBackdrop.hidden) closeConstellationDetail();
       }
     });
