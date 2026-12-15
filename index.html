@@ -6,7 +6,7 @@
   <title>星空・星座アトラス — いま見える星と星座の見頃が分かる</title>
   <meta
     name="description"
-    content="日本から見える46星座が、いつ・どの方角・どの高さに見えるかを収録した図鑑と、現在地のいまの空を描く星空マップ。惑星・月の位置、12か月の観察カレンダー、12問のクイズ付き"
+    content="日本から見える46星座が、いつ・どの方角・どの高さに見えるかを収録した図鑑と、現在地のいまの空を描く星空マップ。全114本の解説動画、惑星・月の位置、12か月の観察カレンダー、12問のクイズ付き"
   />
   <meta name="theme-color" content="#070c16" />
   <link rel="canonical" href="https://constellations.hisator-notebook.com/" />
@@ -14,7 +14,7 @@
   <meta property="og:site_name" content="星空・星座アトラス" />
   <meta property="og:locale" content="ja_JP" />
   <meta property="og:title" content="星空・星座アトラス — いま見える星と星座の見頃が分かる" />
-  <meta property="og:description" content="日本から見える46星座が、いつ・どの方角・どの高さに見えるかを収録した図鑑と、現在地のいまの空を描く星空マップ。惑星・月の位置、12か月の観察カレンダー、12問のクイズ付き" />
+  <meta property="og:description" content="日本から見える46星座が、いつ・どの方角・どの高さに見えるかを収録した図鑑と、現在地のいまの空を描く星空マップ。全114本の解説動画、惑星・月の位置、12か月の観察カレンダー、12問のクイズ付き" />
   <meta property="og:url" content="https://constellations.hisator-notebook.com/" />
   <meta property="og:image" content="https://constellations.hisator-notebook.com/ogp.png" />
   <meta property="og:image:width" content="1200" />
@@ -28,7 +28,7 @@
       "name": "星空・星座アトラス",
       "url": "https://constellations.hisator-notebook.com/",
       "inLanguage": "ja",
-      "description": "日本から見える46星座の見頃・方角・高さの図鑑と、現在地のいまの空を描く星空マップ"
+      "description": "日本から見える46星座の見頃・方角・高さの図鑑、全114本の解説動画、現在地のいまの空を描く星空マップ"
     },
     {
       "@context": "https://schema.org",
@@ -39,7 +39,7 @@
       "operatingSystem": "Web",
       "isAccessibleForFree": true,
       "inLanguage": "ja",
-      "description": "現在地と日時から、いま地平線の上にある星・星座・惑星・月と、その方角・高さを表示する星空マップ"
+      "description": "現在地と日時から、いま地平線の上にある星・星座・惑星・月と、その方角・高さを表示する星空マップと全114本の解説動画"
     }
   ]
   </script>
@@ -53,6 +53,7 @@
   <link rel="stylesheet" href="./styles.css" />
   <script defer src="./astronomy.js"></script>
   <script defer src="./data.js"></script>
+  <script defer src="./videos-data.js"></script>
   <script defer src="./skymap.js"></script>
   <script defer src="./app.js"></script>
 </head>
@@ -70,6 +71,7 @@
 
       <nav class="main-nav" aria-label="メインナビゲーション">
         <a class="nav-link" href="#live-sky">いま見える星空</a>
+        <a class="nav-link" href="#video-theater">解説動画 (114)</a>
         <a class="nav-link" href="#constellations">星座図鑑</a>
         <a class="nav-link" href="#seasons">目印・12ヶ月暦</a>
         <a class="nav-link" href="#guide-quiz">観察ガイド・クイズ</a>
@@ -87,7 +89,7 @@
           <span class="vc-value mono" id="header-visitor-count">...</span>
         </div>
 
-        <button type="button" class="icon-btn" id="open-search-btn" aria-label="星座や星を検索">
+        <button type="button" class="icon-btn" id="open-search-btn" aria-label="星座や星・動画を検索">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -123,7 +125,7 @@
           <p class="hero-kicker">JAPAN REAL-TIME SKY ATLAS &amp; CONSTELLATION GUIDE</p>
           <h1 class="hero-title">いま日本の空を見上げると、何の星が見える？</h1>
           <p class="hero-lead">
-            現在地と時刻から頭上の星・星座・惑星・月を再現する星空マップと、見頃・方角・見つけ方を星図付きでまとめた星座図鑑
+            現在地と時刻から頭上の星・星座・惑星・月を再現する星空マップと、全46星座の星図・全114本の解説動画をまとめた星座図鑑
           </p>
         </div>
         <div class="hero-actions">
@@ -135,7 +137,8 @@
             </svg>
             現在地から今見える星を調べる
           </button>
-          <a class="btn btn-secondary" href="#constellations">星座図鑑を見る</a>
+          <a class="btn btn-secondary" href="#video-theater">解説動画を見る（全114本）</a>
+          <a class="btn btn-ghost" href="#constellations">星座図鑑</a>
         </div>
       </div>
     </section>
@@ -303,6 +306,94 @@
       </div>
     </section>
 
+    <!-- Section 1.5: Observatory Video Theater (All 114 HD Explainer Videos) -->
+    <section class="section video-theater-section" id="video-theater" aria-label="星空・星座 解説動画シアター（全114本）">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="section-eyebrow">OBSERVATORY VIDEO THEATER · ALL 114 HD EXPLAINER VIDEOS</p>
+            <h2 class="section-title">星空・星座 解説動画シアター（全114本）</h2>
+            <p class="section-desc">
+              全46星座の星図・見つけ方、一等星19選、12ヶ月全天タイムラプス、季節の大三角、月＆5惑星、星雲・星団、観察のコツ、ミニ検定解説まで全114本をHD動画で収録
+            </p>
+          </div>
+          <div class="mono" id="video-count-readout" style="font-size:0.84rem;color:var(--text-muted);">114本を表示中</div>
+        </div>
+
+        <!-- Featured Stage + Playlist Queue -->
+        <div class="theater-stage-grid">
+          <div class="theater-player-card">
+            <div class="theater-video-wrap" id="theater-video-wrap">
+              <video
+                id="theater-video"
+                class="theater-video"
+                controls
+                playsinline
+                preload="none"
+                poster="./videos/posters/overview-japan-sky.webp"
+              ></video>
+              <button type="button" class="video-poster-play-btn" id="theater-play-overlay" aria-label="動画を再生">
+                <span class="video-play-circle" aria-hidden="true">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"></polygon></svg>
+                </span>
+                <span class="video-play-caption">クリックで再生（BGM付き HD動画）</span>
+              </button>
+            </div>
+
+            <div class="theater-meta-bar">
+              <div class="theater-meta-info">
+                <div class="theater-meta-badges">
+                  <span class="video-cat-pill" id="theater-current-cat">サイト総合ガイド</span>
+                  <span class="mono theater-dur" id="theater-current-dur">18.0秒</span>
+                  <span class="mono theater-index" id="theater-current-index">1 / 114</span>
+                </div>
+                <h3 class="theater-current-title" id="theater-current-title">日本の四季の星空・星座アトラス 総合ガイド</h3>
+                <p class="theater-current-sub" id="theater-current-sub">春夏秋冬の夜空の移り変わりとサイト活用法</p>
+              </div>
+              <div class="theater-controls-row">
+                <button type="button" class="btn btn-secondary btn-xs" id="theater-prev-btn">← 前へ</button>
+                <button type="button" class="btn btn-secondary btn-xs" id="theater-next-btn">次へ →</button>
+                <button type="button" class="btn btn-ghost btn-xs" id="theater-autoplay-btn" aria-pressed="true">連続再生: ON</button>
+                <button type="button" class="btn btn-ghost btn-xs" id="theater-speed-btn" title="再生速度を切替">1.0x</button>
+                <button type="button" class="btn btn-primary btn-xs" id="theater-jump-btn" hidden>関連ページを見る</button>
+              </div>
+              <p class="theater-ad-note">
+                ※ 各動画の末尾にはスポンサー（<a href="https://hisator-notebook.com/" target="_blank" rel="sponsored noopener noreferrer">HisatorNotebook</a>）の案内（アイコン・テキスト）を収録
+              </p>
+            </div>
+          </div>
+
+          <!-- Searchable Up-Next Playlist -->
+          <aside class="theater-playlist-card" aria-label="動画プレイリスト">
+            <div class="theater-playlist-head">
+              <span class="theater-playlist-title">プレイリスト</span>
+              <span class="mono" id="theater-playlist-count" style="font-size:0.76rem;color:var(--text-muted);">114本</span>
+            </div>
+            <div class="theater-playlist-search">
+              <input
+                type="search"
+                id="theater-search-input"
+                class="control-input"
+                placeholder="動画を検索（例：オリオン, 8月, 土星, M31）"
+                aria-label="解説動画をキーワード検索"
+              />
+            </div>
+            <ul class="theater-playlist-list" id="theater-playlist-list"></ul>
+          </aside>
+        </div>
+
+        <!-- Category Tabs + Full Thumbnail Catalog Grid -->
+        <div class="video-catalog-bar">
+          <div class="filter-tabs" id="video-category-tabs" role="tablist" aria-label="動画カテゴリ絞り込み"></div>
+        </div>
+        <div class="video-catalog-grid" id="video-catalog-grid"></div>
+        <div class="video-catalog-more" id="video-catalog-more" hidden>
+          <button type="button" class="btn btn-secondary btn-sm" id="video-load-more-btn">さらに表示</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="video-show-all-btn">すべて表示</button>
+        </div>
+      </div>
+    </section>
+
     <!-- Section 2: Comprehensive Constellation Encyclopedia -->
     <section class="section section-alt" id="constellations">
       <div class="container">
@@ -396,6 +487,9 @@
             <p>
               肘を伸ばしたときの握りこぶし1個分の幅が約10°、親指と小指を開いたパーが約20°。例えば「高度35°」は地平線からこぶし3個半ほど上
             </p>
+            <div class="guide-card-actions">
+              <button type="button" class="btn btn-secondary btn-xs" data-play-video="guide-01-angle">▶ 図解動画を見る</button>
+            </div>
           </article>
           <article class="guide-card">
             <div class="guide-step-num">GUIDE 02 · 方角のつかみ方</div>
@@ -403,6 +497,9 @@
             <p>
               北の空は北極星を中心に星が反時計回りに回転する。スマホのコンパスで方角を確認し、ライブ星空マップの「地平線ビュー」を同じ方角に合わせると特定できる
             </p>
+            <div class="guide-card-actions">
+              <button type="button" class="btn btn-secondary btn-xs" data-play-video="guide-02-direction">▶ 図解動画を見る</button>
+            </div>
           </article>
           <article class="guide-card">
             <div class="guide-step-num">GUIDE 03 · 都会と暗順応</div>
@@ -410,6 +507,9 @@
             <p>
               目が暗闇に順応する「暗順応」には約15〜20分かかる。東京などの都会でも1〜2等星と惑星は見えるので、空の明るさ設定を「都心」にして探す
             </p>
+            <div class="guide-card-actions">
+              <button type="button" class="btn btn-secondary btn-xs" data-play-video="guide-03-dark-adapt">▶ 図解動画を見る</button>
+            </div>
           </article>
           <article class="guide-card">
             <div class="guide-step-num">GUIDE 04 · 時間と季節</div>
@@ -417,6 +517,9 @@
             <p>
               地球の自転で星は東から昇り西へ沈む。公転により毎日約4分早く昇るため、同じ時刻なら1ヶ月で2時間分（約30°）西へ進み、四季の星座が移り変わる
             </p>
+            <div class="guide-card-actions">
+              <button type="button" class="btn btn-secondary btn-xs" data-play-video="guide-04-motion">▶ 図解動画を見る</button>
+            </div>
           </article>
         </div>
 
@@ -424,7 +527,7 @@
           <div>
             <p class="section-eyebrow">INTERACTIVE QUIZ · 12 QUESTIONS</p>
             <h2 class="section-title">星空・星座ミニ検定（全12問）</h2>
-            <p class="section-desc">見える時期と場所の知識をチェック</p>
+            <p class="section-desc">見える時期と場所の知識をチェック（全問に解説動画付き）</p>
           </div>
         </div>
 
@@ -479,6 +582,7 @@
           <h3 class="footer-links-title">クイックリンク</h3>
           <ul class="footer-links">
             <li><a href="#live-sky">ライブ星空マップ（現在地対応）</a></li>
+            <li><a href="#video-theater">星空・星座 解説動画シアター（全114本）</a></li>
             <li><a href="#constellations">日本の星座図鑑（黄道12星座含む）</a></li>
             <li><a href="#seasons">季節の大三角・目印ガイド</a></li>
             <li><a href="#seasons">12ヶ月 星座観察カレンダー</a></li>
@@ -537,9 +641,46 @@
     </div>
   </div>
 
+  <!-- Global Video Lightbox Modal -->
+  <div class="modal-backdrop" id="video-modal-backdrop" hidden>
+    <div class="video-modal" role="dialog" aria-modal="true" aria-labelledby="video-modal-title">
+      <div class="video-modal-head">
+        <div>
+          <div class="theater-meta-badges" style="margin-bottom:4px;">
+            <span class="video-cat-pill" id="video-modal-cat">解説動画</span>
+            <span class="mono theater-dur" id="video-modal-dur">16.5秒</span>
+          </div>
+          <h3 id="video-modal-title" class="video-modal-title"></h3>
+          <p id="video-modal-sub" class="video-modal-sub"></p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="close-video-modal-btn" aria-label="動画を閉じる">閉じる (ESC)</button>
+      </div>
+      <div class="video-modal-stage">
+        <video id="video-modal-player" class="theater-video" controls playsinline></video>
+      </div>
+      <div class="video-modal-footer">
+        <div class="video-modal-nav">
+          <button type="button" class="btn btn-secondary btn-xs" id="video-modal-prev-btn">← 前の動画</button>
+          <button type="button" class="btn btn-secondary btn-xs" id="video-modal-next-btn">次の動画 →</button>
+          <button type="button" class="btn btn-primary btn-xs" id="video-modal-jump-btn" hidden>関連ページへ</button>
+        </div>
+        <a
+          class="video-modal-pr-strip"
+          href="https://hisator-notebook.com/"
+          target="_blank"
+          rel="sponsored noopener noreferrer"
+          aria-label="HisatorNotebook 公式サイト（PR）"
+        >
+          <img src="./assets/hisator-logo.png" width="28" height="28" alt="HisatorNotebook" decoding="async" />
+          <span><strong>HisatorNotebook</strong> <span class="mono" style="font-size:0.7rem;color:var(--accent-gold);">PR</span> — マインドマップ・ノート・PDF・AI を 1 つに ↗</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
   <!-- Site-Wide Quick Search Modal -->
   <div class="modal-backdrop" id="search-modal-backdrop" hidden>
-    <div class="search-modal" role="dialog" aria-modal="true" aria-label="星座・星を検索">
+    <div class="search-modal" role="dialog" aria-modal="true" aria-label="星座・星・動画を検索">
       <div class="search-modal-input-row">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="11" cy="11" r="8"></circle>
@@ -549,7 +690,7 @@
           type="search"
           id="search-modal-input"
           class="search-modal-input"
-          placeholder="星座・星・星雲を検索（例：オリオン, シリウス, ベガ, すばる, さそり）"
+          placeholder="星座・星・星雲・解説動画を検索（例：オリオン, シリウス, 土星, 8月）"
           autocomplete="off"
         />
         <button type="button" class="btn btn-ghost btn-xs" id="close-search-btn">ESC</button>
